@@ -6,6 +6,7 @@ import {
   type AlertUrgency,
 } from "@/lib/signups.functions";
 import { getTurnstileToken, loadTurnstile } from "@/lib/turnstile";
+import { enableDevicePush, pushSupported } from "@/lib/push";
 
 const ROLES: { id: NetworkRole; icon: string; label: string; sub: string }[] = [
   { id: "rescuer", icon: "🐾", label: "Rescuer", sub: "Pull from shelters" },
@@ -51,6 +52,9 @@ export function JoinNetworkModal({
   const [myState, setMyState] = useState("TX");
   const [customStates, setCustomStates] = useState<string[]>([]);
   const [wantInApp, setWantInApp] = useState(true);
+  const [wantEmail, setWantEmail] = useState(true);
+  const [wantPush, setWantPush] = useState(false);
+  const [pushNote, setPushNote] = useState<string | null>(null);
   const [wantText, setWantText] = useState(false);
   const [smsConsent, setSmsConsent] = useState(false);
 
@@ -72,6 +76,9 @@ export function JoinNetworkModal({
     setMyState("TX");
     setCustomStates([]);
     setWantInApp(true);
+    setWantEmail(true);
+    setWantPush(false);
+    setPushNote(null);
     setWantText(false);
     setSmsConsent(false);
     loadTurnstile().catch(() => {});
@@ -97,8 +104,21 @@ export function JoinNetworkModal({
     setSubmitting(true);
     try {
       const turnstileToken = await getTurnstileToken();
+      // Device push needs the browser's permission. If it's refused or the
+      // device can't do it, still join — just without push — and say why.
+      let pushOn = false;
+      if (wantPush) {
+        try {
+          await enableDevicePush(email.trim().toLowerCase());
+          pushOn = true;
+        } catch (pe) {
+          setPushNote(pe instanceof Error ? pe.message : "Couldn't turn on notifications on this device.");
+        }
+      }
       const alertChannels: AlertChannel[] = [
         ...(wantInApp ? (["in_app"] as AlertChannel[]) : []),
+        ...(wantEmail ? (["email"] as AlertChannel[]) : []),
+        ...(pushOn ? (["push"] as AlertChannel[]) : []),
         ...(wantText ? (["text"] as AlertChannel[]) : []),
       ];
       const alertBreeds = breedsText
@@ -169,6 +189,11 @@ export function JoinNetworkModal({
               We'll alert you the way you chose the moment a matching animal needs help
               {city ? ` in ${city}` : " in your area"}.
             </p>
+            {pushNote && (
+              <p className="mt-3 rounded-xl bg-[#FFF7D6] px-3 py-2 text-[12.5px] leading-snug text-[#6B5832]">
+                📲 Device notifications aren't on: {pushNote} You'll still get your other alerts.
+              </p>
+            )}
             <button
               onClick={onClose}
               className="mt-6 rounded-full bg-[#FFDF3B] px-5 py-2.5 text-sm font-semibold text-[#3A2A07] shadow"
@@ -399,6 +424,31 @@ export function JoinNetworkModal({
                     className="h-4 w-4 accent-[#C9871A]"
                   />
                   <span>🔔 In the app</span>
+                </label>
+                <label className="flex items-center gap-2.5 text-[13px] text-foreground/80">
+                  <input
+                    type="checkbox"
+                    checked={wantEmail}
+                    onChange={(e) => setWantEmail(e.target.checked)}
+                    className="h-4 w-4 accent-[#C9871A]"
+                  />
+                  <span>✉️ Email me</span>
+                </label>
+                <label className="flex items-start gap-2.5 text-[13px] text-foreground/80">
+                  <input
+                    type="checkbox"
+                    checked={wantPush}
+                    onChange={(e) => setWantPush(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[#C9871A]"
+                  />
+                  <span>
+                    📲 Notify me on this device <span className="text-foreground/55">— instant pop-up, even with the app closed. Free.</span>
+                    {wantPush && !pushSupported() && (
+                      <span className="mt-0.5 block text-[11.5px] text-[#92400E]">
+                        On iPhone, add Voyce to your Home Screen first (Share → Add to Home Screen).
+                      </span>
+                    )}
+                  </span>
                 </label>
                 <label className="flex items-center gap-2.5 text-[13px] text-foreground/80">
                   <input
