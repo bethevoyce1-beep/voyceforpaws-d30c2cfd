@@ -3,9 +3,10 @@ import { createClient } from "@supabase/supabase-js";
 
 export type NetworkRole = "rescuer" | "foster" | "vet" | "shelter" | "animal_lover" | "volunteer" | "wildlife_rehabilitator";
 
-// Alert preferences captured at join time. Delivery (in-app / SMS) is wired
-// separately; here we just store what each member wants.
-export type AlertChannel = "in_app" | "text";
+// Alert preferences captured at join time. Delivery is wired separately
+// (send-alerts = email, send-push-alerts = device push); here we just store
+// what each member wants.
+export type AlertChannel = "in_app" | "text" | "email" | "push";
 export type AlertUrgency = "last_chance" | "critical" | "atrisk";
 
 export type SignupInput = {
@@ -27,7 +28,7 @@ export type SignupInput = {
 };
 
 const ALLOWED_ROLES: NetworkRole[] = ["rescuer", "foster", "vet", "shelter", "animal_lover", "volunteer", "wildlife_rehabilitator"];
-const ALLOWED_CHANNELS: AlertChannel[] = ["in_app", "text"];
+const ALLOWED_CHANNELS: AlertChannel[] = ["in_app", "text", "email", "push"];
 const ALLOWED_URGENCY: AlertUrgency[] = ["last_chance", "critical", "atrisk"];
 
 // The MailerLite group new members are added to ("Voyce Pack — App Signups").
