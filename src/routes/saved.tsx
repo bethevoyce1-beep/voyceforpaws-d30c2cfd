@@ -158,7 +158,7 @@ function SavedPage() {
         active="saved"
         onSelect={(tab) => {
           if (typeof window === "undefined") return;
-          if (tab === "join") window.location.assign("/auth/register");
+          if (tab === "join") window.location.assign("/?join=1");
           else window.location.assign("/"); // report / atrisk → app home
         }}
       />
