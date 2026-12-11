@@ -303,6 +303,12 @@ function Home() {
   // Global overlays reachable from the tab bar / header on any screen.
   const [showJoin, setShowJoin] = useState(false);
   const [showDonate, setShowDonate] = useState(false);
+  // Other screens (e.g. Saved) link here with ?join=1 to open the full
+  // Join the Pack form with alert preferences.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("join") === "1") setShowJoin(true);
+  }, []);
 
   // Analyze the photo as soon as it's captured — the AI goes first, then the
   // reporter refines details afterward ("what did Voyce miss?").
@@ -506,7 +512,7 @@ function Home() {
         setStage("shelter");
         break;
       case "join":
-        if (typeof window !== "undefined") window.location.assign("/auth/register");
+        setShowJoin(true);
         break;
     }
   }, []);
@@ -748,7 +754,7 @@ function Home() {
         onClose={() => setShowDonate(false)}
         onJoin={() => {
           setShowDonate(false);
-          if (typeof window !== "undefined") window.location.assign("/auth/register");
+          setShowJoin(true);
         }}
       />
     </DonateContext.Provider>
