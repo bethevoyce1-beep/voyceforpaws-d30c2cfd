@@ -524,7 +524,7 @@ export function JoinNetworkModal({
             <button
               type="button"
               onClick={onClose}
-              className="mt-3 w-full rounded-2xl border border-[#D9D2C2] bg-white px-5 py-3 text-[13px] font-semibold text-foreground/70 transition hover:bg-[#FAF8F5] active:scale-[0.99]"
+              className="mt-3 w-full rounded-2xl border border-[#D9D2C2] bg-white px-5 py-2.5 text-[13px] font-semibold text-foreground/70 transition hover:bg-[#FAF8F5] active:scale-[0.99]"
             >
               ← Maybe later
             </button>
