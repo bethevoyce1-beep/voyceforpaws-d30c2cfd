@@ -43,4 +43,15 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: python acs-pull/pull_acs.py
+        # The city's website sometimes times out or errors for a few minutes.
+        # One bad download used to fail the whole run and leave a gap; now we
+        # try up to 3 times, 45 seconds apart, before giving up.
+        run: |
+          for attempt in 1 2 3; do
+            if python acs-pull/pull_acs.py; then
+              exit 0
+            fi
+            echo "ACS pull attempt $attempt failed"
+            if [ "$attempt" -lt 3 ]; then sleep 45; fi
+          done
+          exit 1
