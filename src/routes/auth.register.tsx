@@ -223,39 +223,58 @@ function Register() {
     }, 350);
   };
 
+  const [already, setAlready] = useState(false);
+
   const submit1 = async () => {
     setErr(null);
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setErr("Please enter a valid email.");
     if (!zip.trim()) return setErr("Please enter your ZIP code.");
     if (!consent) return setErr("Please agree to the Privacy Policy and Terms.");
     setBusy(true);
+    setAlready(false);
+    const em = email.trim().toLowerCase();
     try {
-      // Verified account: passwordless magic link (matches the site's "email me
-      // a link" style). Sends a confirmation link; account is created pending.
-      try {
-        await authClient().auth.signInWithOtp({
-          email: email.trim().toLowerCase(),
-          options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/auth/login`, data: { name: name.trim() } },
-        });
-      } catch { /* don't block joining the list if the mailer hiccups */ }
       // The signup row is written by the join-pack function, which verifies the
       // Turnstile token first. The page no longer writes to the table itself.
+      // It also refuses an email that's already in the pack (already: true).
       const res = await fetch(JOIN_PACK_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: email.trim().toLowerCase(), zip: zip.trim(),
+          email: em, zip: zip.trim(),
           name: name.trim() || null, state: state || null, role: role || null,
           source: "network", beta_tester: betaTester, consent: true,
           turnstileToken: tsToken,
         }),
       });
-      const out = await res.json().catch(() => ({} as { ok?: boolean; token?: string; error?: string }));
+      const out = await res.json().catch(() => ({} as { ok?: boolean; token?: string; error?: string; already?: boolean }));
+      if (out?.already) {
+        // Already a member: don't sign them up again. Email a one-tap sign-in
+        // link (members who joined here have no password).
+        try {
+          await authClient().auth.signInWithOtp({
+            email: em,
+            options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/auth/login` },
+          });
+        } catch { /* the Sign in page can resend */ }
+        try { if (window.turnstile && tsWidget.current) window.turnstile.reset(tsWidget.current); } catch { /* ignore */ }
+        setTsToken("");
+        setAlready(true);
+        return;
+      }
       if (!res.ok || !out?.ok || !out?.token) {
         try { if (window.turnstile && tsWidget.current) window.turnstile.reset(tsWidget.current); } catch { /* ignore */ }
         setTsToken("");
         throw new Error(out?.error || "Something went wrong — please try again.");
       }
+      // New member: verified account via passwordless magic link (matches the
+      // site's "email me a link" style). Sends a confirmation link.
+      try {
+        await authClient().auth.signInWithOtp({
+          email: em,
+          options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/auth/login`, data: { name: name.trim() } },
+        });
+      } catch { /* don't block joining the list if the mailer hiccups */ }
       setCtx({ id: null, token: out.token });
       setStep(2);
     } catch (e) {
@@ -377,6 +396,14 @@ function Register() {
 
             <div ref={tsBox} className="mt-4" />
 
+            {already && (
+              <div className="mt-3 rounded-2xl border border-[#E8C97A] bg-[#FFF8E1] px-4 py-3 text-[13px] leading-snug text-[#5A4209]">
+                <div className="font-bold">🐾 You're already in the Voyce Pack!</div>
+                <div className="mt-1">This email is already signed up. We've emailed you a link to sign in. Check your inbox.</div>
+                <a href={`/auth/login?email=${encodeURIComponent(email.trim().toLowerCase())}`}
+                  className="mt-3 block w-full rounded-xl bg-[#1A1611] px-4 py-2.5 text-center text-[14px] font-bold text-white no-underline">Sign in</a>
+              </div>
+            )}
             {err && <p className="mt-3 rounded-xl bg-[#FCE4E4] px-3 py-2 text-[12.5px] font-medium text-[#7E1F1F]">{err}</p>}
             <button type="button" onClick={submit1} disabled={busy}
               className="mt-5 w-full rounded-2xl px-5 py-3.5 text-[15px] font-bold text-[#3A2A07] shadow transition active:scale-[0.99] disabled:opacity-60"
