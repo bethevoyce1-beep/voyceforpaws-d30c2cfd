@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { signInEmail, signInWithProvider, currentUser } from "@/lib/auth";
+import { authClient, signInEmail, signInWithProvider, currentUser } from "@/lib/auth";
 import { VoyceMark } from "@/components/voyce/VoyceMark";
 
 // Sign in. Also handles the landing after the email-confirmation / OAuth
@@ -16,6 +16,36 @@ function Login() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [linkSent, setLinkSent] = useState(false);
+
+  // Coming from "already signed up" on Join the Pack: prefill the email.
+  useEffect(() => {
+    try {
+      const e = new URLSearchParams(window.location.search).get("email");
+      if (e) setEmail(e);
+    } catch { /* ignore */ }
+  }, []);
+
+  // Passwordless sign-in. Members who joined through Join the Pack never set a
+  // password, so they sign in from an emailed link instead.
+  const sendLink = async () => {
+    setErr(null);
+    const em = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { setErr("Enter your email first, then tap Email me a sign-in link."); return; }
+    setBusy(true);
+    try {
+      const { error } = await authClient().auth.signInWithOtp({
+        email: em,
+        options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/auth/login` },
+      });
+      if (error) { setErr(error.message); return; }
+      setLinkSent(true);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Couldn't send the link — please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // If we arrived here already authenticated (e.g. straight after confirming
   // email, or returning from a Google / Apple / Facebook sign-in), go into the app.
@@ -110,6 +140,17 @@ function Login() {
           {busy ? "Signing in…" : "Sign in"}
         </button>
 
+        <button type="button" onClick={sendLink} disabled={busy}
+          className="mt-2.5 w-full rounded-2xl border border-[#E2DED6] bg-white px-5 py-3 text-[14px] font-semibold text-[#1A1611] shadow-sm transition active:scale-[0.99] disabled:opacity-60">
+          ✉️ Email me a sign-in link
+        </button>
+        <p className="mt-1.5 text-center text-[11.5px] text-[#8A8175]">No password? Joined with just your email? Use this.</p>
+        {linkSent && (
+          <div className="mt-3 rounded-xl bg-[#E7F5EC] px-3 py-2 text-center text-[12.5px] font-semibold text-[#1F6B3D]">
+            Check your inbox. We sent a sign-in link to {email.trim().toLowerCase()}.
+          </div>
+        )}
+
         <p className="mt-3 text-center text-[13px] text-[#6B5832]">
           New here? <a href="/auth/register" className="font-bold text-[#C9871A] hover:underline">Join the pack</a>
         </p>
@@ -139,7 +180,7 @@ function SocialButtons({ busy, onPick }: { busy: boolean; onPick: (p: "google" |
       <button type="button" onClick={() => onPick("apple")} disabled={busy}
         className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#1A1611] px-5 py-3 text-[14.5px] font-semibold text-white shadow-sm transition active:scale-[0.99] disabled:opacity-60">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="#fff" aria-hidden>
-          <path d="M16.365 1.43c0 1.14-.42 2.2-1.12 2.99-.76.86-2 1.52-3.02 1.44-.13-1.1.44-2.28 1.1-3.02.74-.84 2.02-1.46 3.04-1.41zM20.5 17.06c-.55 1.27-.82 1.84-1.53 2.96-.99 1.57-2.38 3.53-4.1 3.54-1.53.01-1.92-.99-4-.98-2.08.01-2.51.99-4.04.98-1.72-.01-3.04-1.77-4.03-3.34C.02 16.6-.35 12.4 1.3 9.98c1.1-1.63 2.86-2.58 4.5-2.58 1.68 0 2.73 1 4.12 1 1.35 0 2.17-1 4.11-1 1.47 0 3.03.8 4.14 2.18-3.64 1.99-3.05 7.18.23 8.48z" />
+          <path d="M16.365 1.43c0 1.14-.42 2.2-1.12 2.99-.76.86-2 1.52-3.02 1.44-.13-1.1.44-2.28 1.1-3.02.74-.84 2.02-1.46 3.04-1.41zM20.5 17.06c-.55 1.27-.82 1.840-1.53 2.96-.99 1.57-2.38 3.53-4.1 3.54-1.53.01-1.92-.99-4-.98-2.08.01-2.51.99-4.04.98-1.72-.01-3.04-1.77-4.03-3.34C.02 16.6-.35 12.4 1.3 9.98c1.1-1.63 2.86-2.58 4.5-2.58 1.68 0 2.73 1 4.12 1 1.35 0 2.17-1 4.11-1 1.47 0 3.03.8 4.14 2.18-3.64 1.990-3.05 7.18.23 8.48z" />
         </svg>
         <span>Continue with Apple</span>
       </button>
@@ -147,7 +188,7 @@ function SocialButtons({ busy, onPick }: { busy: boolean; onPick: (p: "google" |
         className="flex w-full items-center justify-center gap-2.5 rounded-2xl px-5 py-3 text-[14.5px] font-semibold text-white shadow-sm transition active:scale-[0.99] disabled:opacity-60"
         style={{ background: "#1877F2" }}>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="#fff" aria-hidden>
-          <path d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.95.93-1.95 1.88v2.26h3.32l-.53 3.49h-2.79V24C19.61 23.1 24 18.1 24 12.07z" />
+          <path d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.490 0-1.95.93-1.95 1.88v2.26h3.32l-.53 3.49h-2.79V24C19.61 23.1 24 18.1 24 12.07z" />
         </svg>
         <span>Continue with Facebook</span>
       </button>
